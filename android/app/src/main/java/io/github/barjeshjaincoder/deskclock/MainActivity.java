@@ -2,6 +2,8 @@ package io.github.barjeshjaincoder.deskclock;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Build;
@@ -100,8 +102,27 @@ public class MainActivity extends Activity {
 
         setContentView(web);
         hideSystemBars();
-        if (state != null) web.restoreState(state);
-        else web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
+        if (state != null && setupQuery(getIntent()) == null) web.restoreState(state);
+        else web.loadUrl(PAGE + nz(setupQuery(getIntent())));
+    }
+
+    private static final String PAGE = "https://appassets.androidplatform.net/assets/index.html";
+
+    /** A scanned deskclock://setup?purip=..&purtoken=.. link: hand its query to the page, which saves it. */
+    private static String setupQuery(Intent i) {
+        Uri u = i == null ? null : i.getData();
+        if (u == null || !"deskclock".equals(u.getScheme()) || u.getEncodedQuery() == null) return null;
+        return "?" + u.getEncodedQuery();
+    }
+
+    private static String nz(String s) { return s == null ? "" : s; }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String q = setupQuery(intent);
+        if (q != null && web != null) web.loadUrl(PAGE + q);
     }
 
     @Override

@@ -618,6 +618,11 @@
   // Location can also come from the link: ?city=Pune&lat=18.52&lon=73.86
   const qs = new URLSearchParams(location.search);
   if (/^(mono|color|amber)$/.test(qs.get("theme") || "")) { cfg.theme = qs.get("theme"); save(); }
+  // Purifier setup link (from a QR code scanned on the phone): saved, then removed from the address.
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(qs.get("purip") || "") && /^[0-9a-fA-F]{32}$/.test(qs.get("purtoken") || "")) {
+    cfg.pur = { ip: qs.get("purip"), token: qs.get("purtoken"), model: null }; save();
+    try { history.replaceState(null, "", location.pathname); } catch (e) {}
+  }
   if (qs.get("lat") && qs.get("lon")) { cfg.loc = { name: qs.get("city") || "My location", lat: +qs.get("lat"), lon: +qs.get("lon") }; save(); }
 
   applyTheme(); if (NATIVE) $("tapHint").hidden = true;
