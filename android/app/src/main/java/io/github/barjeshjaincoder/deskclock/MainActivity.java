@@ -174,6 +174,9 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        // Back does nothing: this is a dock clock, not something to exit by accident.
+        // Back closes Settings if it is open; otherwise the app goes to the background (still running).
+        web.evaluateJavascript("window.__back ? window.__back() : false", r -> {
+            if (!"true".equals(r)) moveTaskToBack(true);
+        });
     }
 }

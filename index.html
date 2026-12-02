@@ -577,6 +577,8 @@
   function closeSettings() { if (!cfg.loc) { $("results").innerHTML = '<p class="hint">Pick a city first.</p>'; return; } $("settings").hidden = true; }
   $("openSettings").addEventListener("click", e => { e.stopPropagation(); openSettings(); });
   $("closeSettings").addEventListener("click", closeSettings);
+  // Android Back button: close Settings if open (true = handled), else let the app go to the background.
+  window.__back = () => { if (!$("settings").hidden) { closeSettings(); return true; } return false; };
 
   let searchTimer;
   $("cityInput").addEventListener("input", () => {
