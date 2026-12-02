@@ -79,6 +79,18 @@
   .cmp .sub { display: block; font-size: .55em; font-weight: calc(400 + var(--wb)); white-space: nowrap; margin-top: .1em; }
   .cmp .sub em { font-style: normal; color: var(--dim); }
   body.no-out .cO, body.no-room .cR { display: none; }
+  /* Phone battery row */
+  #batRow[hidden] { display: none; }
+  .cmp td.batrow { padding-top: .5em; border-top: 1px solid var(--line); white-space: nowrap; }
+  .bat { display: inline-flex; align-items: center; vertical-align: middle; font-size: 1.35em; }
+  .bb { position: relative; display: flex; width: 2em; height: 1em; border: .1em solid var(--dim); border-radius: .2em; padding: .1em; box-sizing: border-box; }
+  .bf { display: block; height: 100%; border-radius: .06em; background: var(--fg); }
+  body.t-color .bf { background: var(--batc, #7be0a8); }
+  .bt { width: .12em; height: .4em; background: var(--dim); border-radius: 0 .08em .08em 0; margin-left: .06em; }
+  .bolt { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; font-size: .7em; line-height: 1; }
+  .bolt[hidden] { display: none; }
+  .bp { font-size: 1.5em; font-weight: calc(500 + var(--wb)); margin-left: .35em; vertical-align: middle; }
+  .bs { font-size: .5em; font-weight: calc(400 + var(--wb)); letter-spacing: .18em; text-transform: uppercase; color: var(--dim); margin-left: .7em; vertical-align: middle; }
 
   /* AQI scale: six cells, filled up to the current band (no colour, just fill) */
   .scale { display: flex; margin-top: .55em; }
@@ -181,6 +193,9 @@
           <td class="cO"><span class="big hc"><span id="oH">--</span><span class="unit">%</span></span></td></tr>
       <tr><td class="cR"><span class="big tc" id="rQ">--</span><span class="sub"><em>PM2.5 · </em><span class="tc" id="rQs">&nbsp;</span></span></td>
           <td class="cO"><span class="big tc" id="oQ">--</span><span class="sub"><em>PM2.5 · </em><span class="tc" id="oQs">&nbsp;</span></span></td></tr>
+      <tr id="batRow" hidden><td colspan="2" class="batrow">
+        <span class="bat"><span class="bb"><span class="bf" id="batFill"></span><span class="bolt" id="batBolt" hidden>⚡</span></span><span class="bt"></span></span><span class="bp" id="batPct">--%</span><span class="bs" id="batTxt">Battery</span>
+      </td></tr>
     </table>
   </div></div>
 </div>
@@ -454,7 +469,30 @@
   window.addEventListener("orientationchange", () => setTimeout(fit, 300));
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
 
-  function refreshAll() { loadWeather(); loadAir(); loadRoom(); }
+  /* ---------- Phone battery ---------- */
+  // In the Android app the native side reports it; in a browser, the Battery Status API if available.
+  function showBattery(level, charging) {
+    if (!(level >= 0)) { $("batRow").hidden = true; return; }
+    $("batRow").hidden = false;
+    $("batPct").textContent = level + "%";
+    $("batFill").style.width = Math.max(4, level) + "%";
+    $("batBolt").hidden = !charging;
+    $("batTxt").textContent = charging ? (level >= 100 ? "Charged" : "Charging") : "Battery";
+    $("batFill").style.setProperty("--batc", level < 15 ? "#ff3b3b" : level < 30 ? "#ffc247" : "#7be0a8");
+    fit();
+  }
+  let browserBatt = null;
+  function loadBattery() {
+    if (window.DeskClockNative && window.DeskClockNative.battery) {
+      try { const b = JSON.parse(window.DeskClockNative.battery()); showBattery(b.level, b.charging); } catch (e) {}
+    } else if (browserBatt) showBattery(Math.round(browserBatt.level * 100), browserBatt.charging);
+  }
+  if (!window.DeskClockNative && navigator.getBattery) navigator.getBattery().then(b => {
+    browserBatt = b; ["levelchange", "chargingchange"].forEach(ev => b.addEventListener(ev, loadBattery)); loadBattery();
+  }).catch(() => {});
+  setInterval(loadBattery, 30 * 1000);
+
+  function refreshAll() { loadWeather(); loadAir(); loadRoom(); loadBattery(); }
   setInterval(loadRoom, 60 * 1000); // indoor readings change quickly
   setInterval(loadWeather, 10 * 60 * 1000);
   setInterval(loadAir, 20 * 60 * 1000);
@@ -605,6 +643,7 @@
   if (!NATIVE || !window.DeskClockNative) { $("purNative").hidden = true; $("purWeb").hidden = false; }
   tick(); fit();
   if (cfg.loc || cfg.pur) refreshAll(); else openSettings();
+  loadBattery();
   if (!NATIVE && "serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 })();
 </script>

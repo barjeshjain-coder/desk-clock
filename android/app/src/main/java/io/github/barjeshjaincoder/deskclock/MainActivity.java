@@ -3,6 +3,8 @@ package io.github.barjeshjaincoder.deskclock;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.BatteryManager;
 import android.net.Uri;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -40,6 +42,18 @@ public class MainActivity extends Activity {
      * window.__miio(reqId, replyJson, errorText).
      */
     private final class Bridge {
+        /** Phone battery as {"level":0-100,"charging":true|false}, read from the sticky battery broadcast. */
+        @JavascriptInterface
+        public String battery() {
+            Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (b == null) return "{}";
+            int level = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+            int status = b.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+            boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL;
+            int pct = level < 0 || scale <= 0 ? -1 : Math.round(level * 100f / scale);
+            return "{\"level\":" + pct + ",\"charging\":" + charging + "}";
+        }
+
         @JavascriptInterface
         public void miio(final String ip, final String token, final String method, final String params, final int reqId) {
             net.execute(() -> {
