@@ -11,10 +11,13 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@200;300;400;500&display=swap">
+<link rel="preload" href="fonts/InterTight.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+  /* Inter Tight (SIL Open Font License), bundled with the app: one variable file covering weights 100-900. */
+  @font-face {
+    font-family: "Inter Tight"; font-style: normal; font-weight: 100 900; font-display: block;
+    src: url("fonts/InterTight.woff2") format("woff2");
+  }
   /* Layout: one black screen. Huge time on top, date under it, a hairline, then weather left / air quality right. */
   :root {
     --bg: #000;
@@ -23,6 +26,7 @@
     --faint: #3a3a3a;
     --line: #262626;
     --font: "Inter Tight", "Helvetica Neue", Arial, system-ui, sans-serif;
+    --wb: 300; /* extra weight added to all text: 0 light, 150 medium, 300 bold */
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
@@ -45,25 +49,27 @@
 
   /* Sizes below are starting points; fit() in the script scales them to fill the actual screen. */
   .clock { flex: 2.9 1 0; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
-  .time { display: inline-flex; align-items: flex-start; line-height: .86; font-weight: 300; letter-spacing: -.05em; font-size: 120px; white-space: nowrap; }
+  .time { display: inline-flex; align-items: flex-start; line-height: .86; font-weight: calc(300 + var(--wb)); letter-spacing: -.05em; font-size: 120px; white-space: nowrap; }
   .time .colon { animation: blink 2s steps(1) infinite; padding: 0; }
   @keyframes blink { 50% { opacity: .25; } }
   .time .side { display: flex; flex-direction: column; justify-content: space-between; margin-left: .06em; padding-top: .04em; height: .74em; }
-  .time .sec, .time .ampm { font-size: .14em; font-weight: 300; letter-spacing: .02em; color: var(--dim); line-height: 1; }
-  .date { display: inline-block; margin-top: .3em; font-size: 24px; font-weight: 300; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; padding-left: .12em; }
-  .date .wd { font-weight: 500; }
+  .time .sec, .time .ampm { font-size: .14em; font-weight: calc(300 + var(--wb)); letter-spacing: .02em; color: var(--dim); line-height: 1; }
+  .date { display: inline-block; margin-top: .3em; font-size: 24px; font-weight: calc(300 + var(--wb)); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; padding-left: .12em; }
+  .date .wd { font-weight: calc(500 + var(--wb)); }
 
   hr { border: 0; border-left: 1px solid var(--line); align-self: stretch; margin: 3vh 2vw; }
 
   .info { flex: 1 1 0; min-width: 0; font-size: 20px; }
   .info-in { display: inline-block; }
   .block + .block { margin-top: .9em; }
-  .label { font-size: .5em; letter-spacing: .22em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
-  .big { font-size: 2.9em; font-weight: 200; line-height: 1; letter-spacing: -.03em; margin: .06em 0 .02em; white-space: nowrap; }
+  .label { font-weight: calc(400 + var(--wb)); font-size: .5em; letter-spacing: .22em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
+  .big { font-size: 2.9em; font-weight: calc(200 + var(--wb)); line-height: 1; letter-spacing: -.03em; margin: .06em 0 .02em; white-space: nowrap; }
   .big .unit { font-size: .45em; vertical-align: .75em; letter-spacing: 0; color: var(--dim); margin-left: .04em; }
-  .cond { font-size: .95em; white-space: nowrap; }
-  .meta { font-size: .62em; color: var(--dim); font-weight: 300; margin-top: .3em; white-space: nowrap; }
-  .meta b { color: var(--fg); font-weight: 400; }
+  .cond { font-size: .95em; font-weight: calc(400 + var(--wb)); white-space: nowrap; }
+  .cond b { font-weight: calc(500 + var(--wb)); }
+  .meta { font-size: .62em; color: var(--dim); font-weight: calc(300 + var(--wb)); margin-top: .3em; white-space: nowrap; }
+  .meta b { color: var(--fg); font-weight: calc(400 + var(--wb)); }
+  .block[hidden] { display: none; }
 
   /* AQI scale: six cells, filled up to the current band (no colour, just fill) */
   .scale { display: flex; margin-top: .55em; }
@@ -126,6 +132,8 @@
   body.t-color .date .wd, body.t-color .label { color: var(--accent); }
   body.t-color #temp { color: var(--c-temp, #fff); }
   body.t-color #aqi, body.t-color #aqiText { color: var(--c-aqi, #fff); }
+  body.t-color #rtemp { color: var(--c-rtemp, #fff); }
+  body.t-color #raqi { color: var(--c-raqi, #fff); }
   body.t-color .scale i { border-color: #333; }
   body.t-color .scale i.on { border-color: transparent; }
   body.t-color .scale i:nth-child(1).on { background: #00e400; }
@@ -168,6 +176,12 @@
       <div class="meta" id="ameta">&nbsp;</div>
       <div class="scale" id="scale"><i></i><i></i><i></i><i></i><i></i><i></i></div>
     </div>
+    <div class="block" id="roomBlock" hidden>
+      <div class="label">Room · Purifier</div>
+      <div class="big"><span id="rtemp">--</span><span class="unit" id="runit">°</span></div>
+      <div class="row"><span class="cond" id="rcond">Connecting</span></div>
+      <div class="meta" id="rmeta">&nbsp;</div>
+    </div>
   </div></div>
 </div>
 
@@ -187,8 +201,20 @@
     <div class="opt"><span>Clock</span><div class="seg" data-key="h24"><button type="button" data-v="false">12 h</button><button type="button" data-v="true">24 h</button></div></div>
     <div class="opt"><span>Seconds</span><div class="seg" data-key="secs"><button type="button" data-v="true">Show</button><button type="button" data-v="false">Hide</button></div></div>
     <div class="opt"><span>Temperature</span><div class="seg" data-key="fahr"><button type="button" data-v="false">°C</button><button type="button" data-v="true">°F</button></div></div>
+    <div class="opt"><span>Text</span><div class="seg" data-key="weight"><button type="button" data-v="light">Light</button><button type="button" data-v="medium">Medium</button><button type="button" data-v="bold">Bold</button></div></div>
     <div class="opt"><span>Dim 10 pm – 6 am</span><div class="seg" data-key="night"><button type="button" data-v="true">On</button><button type="button" data-v="false">Off</button></div></div>
     <p class="hint" id="tapHint">Tap anywhere on the clock to go full screen and keep the screen awake.</p>
+    <h2>Room purifier (Mi)</h2>
+    <div id="purNative">
+      <input type="text" id="purIp" placeholder="Purifier IP address, e.g. 192.168.1.45" autocomplete="off" inputmode="decimal">
+      <input type="text" id="purToken" placeholder="Device token (32 characters)" autocomplete="off" spellcheck="false" style="margin-top:10px">
+      <div class="actions" style="margin-top:10px">
+        <button type="button" id="purClear">Remove</button>
+        <button type="button" id="purSave">Connect</button>
+      </div>
+      <p class="hint" id="purHint" style="margin-top:10px">Shows your purifier's temperature, humidity and AQI. The phone must be on the same Wi-Fi as the purifier.</p>
+    </div>
+    <p class="hint" id="purWeb" hidden>Reading the purifier works only in the Android app.</p>
     <h2>Freeze log</h2>
     <p class="hint" id="stallLog">None recorded.</p>
     <div class="actions">
@@ -202,10 +228,14 @@
 (() => {
   const $ = id => document.getElementById(id);
   const STORE = "deskclock.v1";
-  const defaults = { h24: false, secs: true, fahr: false, night: true, theme: "mono", loc: null };
+  const defaults = { h24: false, secs: true, fahr: false, night: true, theme: "mono", weight: "bold", loc: null, pur: null };
   // Running inside the Android app: it keeps the screen on itself, so no wake lock, video or full-screen tap.
   const NATIVE = /DeskClockApp/.test(navigator.userAgent);
-  function applyTheme() { document.body.className = document.body.className.replace(/\bt-\w+/g, "").trim(); document.body.classList.add("t-" + (cfg.theme || "mono")); }
+  function applyTheme() {
+    document.body.className = document.body.className.replace(/\bt-\w+/g, "").trim(); document.body.classList.add("t-" + (cfg.theme || "mono"));
+    const WB = { light: 0, medium: 150, bold: 300 };
+    document.documentElement.style.setProperty("--wb", cfg.weight in WB ? WB[cfg.weight] : 300);
+  }
   let cfg = Object.assign({}, defaults);
   try { Object.assign(cfg, JSON.parse(localStorage.getItem(STORE) || "{}")); } catch (e) {}
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(cfg)); } catch (e) {} };
@@ -311,6 +341,98 @@
     } catch (e) { $("status").textContent = "Air quality unavailable. Retrying soon."; }
   }
 
+  /* ---------- Room: Mi air purifier on the local Wi-Fi (Android app only) ---------- */
+  // The app's native side speaks Xiaomi's miIO protocol; here we pick the right properties per model.
+  // MIoT models read [siid, piid] pairs; older models use get_prop names.
+  const MIOT = {
+    h3: { t: [3, 8], h: [3, 7], q: [3, 6] },   // Mi Air Purifier 3 / 3H / Pro H
+    p4: { t: [3, 7], h: [3, 1], q: [3, 4] },   // Xiaomi Smart Air Purifier 4 / 4 Pro / 4 Lite
+    c3: { q: [3, 4] }                           // 3C / 4 Compact: AQI only, no temperature or humidity sensor
+  };
+  const MODELS = {
+    "zhimi.airpurifier.ma4": "h3", "zhimi.airpurifier.mb3": "h3", "zhimi.airpurifier.va1": "h3", "zhimi.airpurifier.vb2": "h3",
+    "zhimi.airp.mb5": "p4", "zhimi.airp.mb5a": "p4", "zhimi.airp.va2": "p4", "zhimi.airp.vb4": "p4", "zhimi.airp.rmb1": "p4",
+    "zhimi.airpurifier.mb4": "c3", "zhimi.airp.mb4a": "c3", "xiaomi.airp.cpa4": "c3"
+  };
+  const LEGACY = /^zhimi\.airpurifier\.(m1|m2|v1|v2|v3|v5|v6|v7|ma1|ma2|mc1|mc2|sa1|sa2)$/;
+  // Mi app bands for its "AQI" (really PM2.5 in µg/m³)
+  const MI_BANDS = [[35, "Excellent", "#00e400"], [75, "Good", "#c8e600"], [115, "Light pollution", "#ff7e00"], [150, "Moderate", "#ff3b3b"], [250, "Heavy", "#b45cc0"], [Infinity, "Severe", "#c0284a"]];
+
+  let miSeq = 1; const miWait = {};
+  window.__miio = (id, reply, err) => { const w = miWait[id]; if (!w) return; delete miWait[id]; err ? w.no(new Error(err)) : w.ok(reply); };
+  function miio(method, params) {
+    return new Promise((ok, no) => {
+      const id = miSeq++; miWait[id] = { ok, no };
+      setTimeout(() => { if (miWait[id]) { delete miWait[id]; no(new Error("No answer from the purifier")); } }, 12000);
+      window.DeskClockNative.miio(cfg.pur.ip, cfg.pur.token, method, JSON.stringify(params), id);
+    }).then(txt => {
+      const j = JSON.parse(txt);
+      if (j.error) throw new Error(j.error.message || "Purifier error");
+      return j.result;
+    });
+  }
+  async function miotRead(map) {
+    const keys = Object.keys(map);
+    const res = await miio("get_properties", keys.map(k => ({ did: k, siid: map[k][0], piid: map[k][1] })));
+    const out = {};
+    (res || []).forEach(p => { if (p.code === 0 && typeof p.value === "number") out[p.did] = p.value; });
+    return out;
+  }
+  async function readPurifier() {
+    if (!cfg.pur.model) {
+      const info = await miio("miIO.info", []);
+      cfg.pur.model = (info && info.model) || "unknown"; save();
+    }
+    const m = cfg.pur.model;
+    if (LEGACY.test(m)) {
+      const [q, h, td] = await miio("get_prop", ["aqi", "humidity", "temp_dec"]);
+      let t = typeof td === "number" ? td / 10 : null;
+      if (t === null) { try { const [tt] = await miio("get_prop", ["temperature"]); if (typeof tt === "number") t = tt; } catch (e) {} }
+      return { t, h, q };
+    }
+    if (MODELS[m]) return miotRead(MIOT[MODELS[m]]);
+    // Unknown model: try the newer layout, then the 3H layout.
+    let v = await miotRead(MIOT.p4);
+    if (v.q === undefined) v = await miotRead(MIOT.h3);
+    return v;
+  }
+  let purBusy = false;
+  async function loadRoom() {
+    const on = NATIVE && cfg.pur && cfg.pur.ip && cfg.pur.token;
+    $("roomBlock").hidden = !on;
+    if (!on || purBusy) return;
+    purBusy = true;
+    try {
+      const v = await readPurifier();
+      const t = typeof v.t === "number" ? (cfg.fahr ? v.t * 1.8 + 32 : v.t) : null;
+      $("rtemp").textContent = t === null ? "--" : r(t);
+      $("runit").textContent = cfg.fahr ? "°F" : "°C";
+      if (typeof v.t === "number") document.body.style.setProperty("--c-rtemp", v.t < 18 ? "#5ab8ff" : v.t < 26 ? "#7be0a8" : v.t < 30 ? "#ffc247" : "#ff8a3d");
+      const rc = $("rcond"); rc.innerHTML = "";
+      const parts = [];
+      if (typeof v.h === "number") parts.push(["Humidity ", v.h + "%"]);
+      if (typeof v.q === "number") parts.push(["AQI ", String(v.q), "raqi"]);
+      parts.forEach((p, i) => {
+        if (i) rc.appendChild(document.createTextNode("  ·  "));
+        rc.appendChild(document.createTextNode(p[0]));
+        const b = document.createElement("b"); b.textContent = p[1]; if (p[2]) b.id = p[2]; rc.appendChild(b);
+      });
+      if (!parts.length) rc.textContent = "No readings";
+      if (typeof v.q === "number") {
+        const band = MI_BANDS.find(([max]) => v.q <= max);
+        document.body.style.setProperty("--c-raqi", band[2]);
+        pairs($("rmeta"), [["Indoor air", band[1]]]);
+      } else $("rmeta").innerHTML = "&nbsp;";
+      if (!$("settings").hidden) $("purHint").textContent = "Connected to " + cfg.pur.model + ".";
+      fit();
+    } catch (e) {
+      $("rcond").textContent = "Purifier offline";
+      $("rmeta").textContent = e.message || "";
+      if (!$("settings").hidden) $("purHint").textContent = "Could not read the purifier: " + (e.message || e);
+      fit();
+    } finally { purBusy = false; }
+  }
+
   function pairs(el, list) {
     el.innerHTML = "";
     list.forEach((kv, i) => {
@@ -363,7 +485,8 @@
   function stamp() {
     $("status").textContent = (cfg.loc ? cfg.loc.name : "") + "  ·  updated " + timeStr(new Date().toISOString());
   }
-  function refreshAll() { loadWeather(); loadAir(); }
+  function refreshAll() { loadWeather(); loadAir(); loadRoom(); }
+  setInterval(loadRoom, 60 * 1000); // indoor readings change quickly
   setInterval(loadWeather, 10 * 60 * 1000);
   setInterval(loadAir, 20 * 60 * 1000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { refreshAll(); keepAwake(); } });
@@ -431,14 +554,26 @@
     const b = e.target.closest("button"); if (!b) return;
     const k = seg.dataset.key, before = cfg[k];
     const v = b.dataset.v; cfg[k] = v === "true" ? true : v === "false" ? false : v; save(); syncSeg(); applyTheme(); lastMin = -1; tick(); fit();
-    if (k === "fahr" && before !== cfg[k]) loadWeather();
+    if (k === "fahr" && before !== cfg[k]) { loadWeather(); loadRoom(); }
   }));
 
   function openSettings() {
     let list = []; try { list = JSON.parse(localStorage.getItem(LOG) || "[]"); } catch (e) {}
     $("stallLog").innerHTML = ""; if (!list.length) $("stallLog").textContent = "None recorded.";
     list.forEach((t, i) => { if (i) $("stallLog").appendChild(document.createElement("br")); $("stallLog").appendChild(document.createTextNode(t)); });
+    $("purIp").value = cfg.pur ? cfg.pur.ip : ""; $("purToken").value = cfg.pur ? cfg.pur.token : "";
     $("settings").hidden = false; syncSeg(); setTimeout(() => $("cityInput").focus(), 50); }
+  $("purSave").addEventListener("click", () => {
+    const ip = $("purIp").value.trim(), token = $("purToken").value.trim().replace(/\s+/g, "");
+    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) { $("purHint").textContent = "Enter the purifier's IP address, like 192.168.1.45."; return; }
+    if (!/^[0-9a-fA-F]{32}$/.test(token)) { $("purHint").textContent = "The token is 32 characters, only 0-9 and a-f."; return; }
+    cfg.pur = { ip, token, model: null }; save();
+    $("purHint").textContent = "Connecting…"; loadRoom();
+  });
+  $("purClear").addEventListener("click", () => {
+    cfg.pur = null; save(); $("purIp").value = ""; $("purToken").value = "";
+    $("purHint").textContent = "Removed."; loadRoom(); fit();
+  });
   function closeSettings() { if (!cfg.loc) { $("results").innerHTML = '<p class="hint">Pick a city first.</p>'; return; } $("settings").hidden = true; }
   $("openSettings").addEventListener("click", e => { e.stopPropagation(); openSettings(); });
   $("closeSettings").addEventListener("click", closeSettings);
@@ -486,6 +621,7 @@
   if (qs.get("lat") && qs.get("lon")) { cfg.loc = { name: qs.get("city") || "My location", lat: +qs.get("lat"), lon: +qs.get("lon") }; save(); }
 
   applyTheme(); if (NATIVE) $("tapHint").hidden = true;
+  if (!NATIVE || !window.DeskClockNative) { $("purNative").hidden = true; $("purWeb").hidden = false; }
   tick(); fit();
   if (cfg.loc) refreshAll(); else openSettings();
   if (!NATIVE && "serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});

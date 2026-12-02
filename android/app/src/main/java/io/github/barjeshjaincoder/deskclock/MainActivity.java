@@ -9,6 +9,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.GeolocationPermissions;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -16,6 +17,9 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import androidx.webkit.WebViewAssetLoader;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.json.JSONObject;
 
 /**
  * Desk Clock: a full-screen WebView showing the bundled clock page.
@@ -26,6 +30,26 @@ public class MainActivity extends Activity {
     private WebView web;
     private String geoOrigin;
     private GeolocationPermissions.Callback geoCallback;
+    private final ExecutorService net = Executors.newSingleThreadExecutor();
+
+    /**
+     * window.DeskClockNative.miio(ip, token, method, paramsJson, reqId) talks to a Mi device on the
+     * local Wi-Fi (the page itself cannot send UDP). The answer comes back asynchronously as
+     * window.__miio(reqId, replyJson, errorText).
+     */
+    private final class Bridge {
+        @JavascriptInterface
+        public void miio(final String ip, final String token, final String method, final String params, final int reqId) {
+            net.execute(() -> {
+                String reply = null, error = null;
+                try { reply = MiIO.call(ip, token, method, params, reqId); }
+                catch (Exception e) { error = e.getMessage() != null ? e.getMessage() : e.toString(); }
+                final String js = "window.__miio&&window.__miio(" + reqId + "," + JSONObject.quote(reply == null ? "" : reply)
+                        + "," + JSONObject.quote(error == null ? "" : error) + ")";
+                runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
+            });
+        }
+    }
 
     @Override
     protected void onCreate(Bundle state) {
@@ -50,6 +74,8 @@ public class MainActivity extends Activity {
         s.setGeolocationEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setUserAgentString(s.getUserAgentString() + " DeskClockApp/1");
+
+        web.addJavascriptInterface(new Bridge(), "DeskClockNative");
 
         web.setWebViewClient(new WebViewClient() {
             @Override

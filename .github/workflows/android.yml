@@ -16,9 +16,10 @@ jobs:
         with: { gradle-version: "8.7" }
       - name: Bundle the web page into the app
         run: |
-          mkdir -p android/app/src/main/assets/icons
+          mkdir -p android/app/src/main/assets/icons android/app/src/main/assets/fonts
           cp index.html silent.webm silent.mp4 android/app/src/main/assets/
           cp icons/*.png android/app/src/main/assets/icons/
+          cp fonts/*.woff2 android/app/src/main/assets/fonts/
       - name: Build signed APK
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
