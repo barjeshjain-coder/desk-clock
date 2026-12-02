@@ -121,6 +121,7 @@
   .seg button[aria-pressed=true] { background: #fff; color: #000; }
   .seg button:focus-visible { outline: 1px solid #fff; outline-offset: -3px; }
   .actions { display: flex; justify-content: space-between; gap: 12px; }
+  .panel > .actions { position: sticky; bottom: 0; background: #000; padding: 10px 0 4px; margin-top: -8px; }
   .actions button { border: 1px solid #555; border-radius: 4px; padding: 10px 18px; }
   .actions button.primary { background: #fff; color: #000; border-color: #fff; }
   .hint { color: var(--dim); font-size: 14px; line-height: 1.5; margin: 0; }
@@ -574,7 +575,11 @@
     cfg.pur = null; save(); $("purIp").value = ""; $("purToken").value = "";
     $("purHint").textContent = "Removed."; loadRoom(); fit();
   });
-  function closeSettings() { if (!cfg.loc) { $("results").innerHTML = '<p class="hint">Pick a city first.</p>'; return; } $("settings").hidden = true; }
+  function closeSettings() {
+    $("settings").hidden = true;
+    if (!cfg.loc) $("status").textContent = "Open Settings and pick your city for weather.";
+    loadRoom(); fit();
+  }
   $("openSettings").addEventListener("click", e => { e.stopPropagation(); openSettings(); });
   $("closeSettings").addEventListener("click", closeSettings);
   // Android Back button: close Settings if open (true = handled), else let the app go to the background.
