@@ -70,7 +70,15 @@
   .meta { font-size: .62em; color: var(--dim); font-weight: calc(300 + var(--wb)); margin-top: .3em; white-space: nowrap; }
   .meta b { color: var(--fg); font-weight: calc(400 + var(--wb)); }
   .block[hidden] { display: none; }
-  body.no-out .outdoor { display: none; }
+  /* Room | Outside grid. Units carry the meaning: ° temperature, % humidity, then PM2.5. */
+  .cmp { border-collapse: collapse; }
+  .cmp th { font-size: .5em; font-weight: calc(400 + var(--wb)); letter-spacing: .22em; text-transform: uppercase; color: var(--dim); text-align: left; padding: 0 0 .3em; }
+  .cmp td { padding: .04em 0; vertical-align: top; }
+  .cmp td + td, .cmp th + th { padding-left: .9em; }
+  .cmp .big { display: block; margin: 0; }
+  .cmp .sub { display: block; font-size: .55em; font-weight: calc(400 + var(--wb)); white-space: nowrap; margin-top: .1em; }
+  .cmp .sub em { font-style: normal; color: var(--dim); }
+  body.no-out .cO, body.no-room .cR { display: none; }
 
   /* AQI scale: six cells, filled up to the current band (no colour, just fill) */
   .scale { display: flex; margin-top: .55em; }
@@ -134,8 +142,9 @@
   body.t-color .date .wd, body.t-color .label { color: var(--accent); }
   body.t-color #temp { color: var(--c-temp, #fff); }
   body.t-color #aqi, body.t-color #aqiText { color: var(--c-aqi, #fff); }
-  body.t-color #rtemp { color: var(--c-rtemp, #fff); }
-  body.t-color #raqi, body.t-color #raqiText { color: var(--c-raqi, #fff); }
+  body.t-color .cmp th { color: var(--accent); }
+  body.t-color .cmp .tc { color: var(--c, #fff); }
+  body.t-color .cmp .hc { color: var(--accent); }
   body.t-color .scale i { border-color: #333; }
   body.t-color .scale i.on { border-color: transparent; }
   body.t-color .scale i:nth-child(1).on { background: #00e400; }
@@ -164,32 +173,15 @@
   </div>
   <hr>
   <div class="info"><div class="info-in">
-    <div class="block outdoor">
-      <div class="label">Weather</div>
-      <div class="big"><span id="temp">--</span><span class="unit" id="tunit">°</span></div>
-      <div class="row"><span class="cond" id="cond">Loading</span></div>
-      <div class="meta" id="wmeta">&nbsp;</div>
-      <div class="meta" id="wmeta2">&nbsp;</div>
-    </div>
-    <div class="block outdoor">
-      <div class="label">Air · US AQI</div>
-      <div class="big" id="aqi">--</div>
-      <div class="row"><span class="cond" id="aqiText">Loading</span></div>
-      <div class="meta" id="ameta">&nbsp;</div>
-      <div class="scale" id="scale"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-    </div>
-    <div class="block room" id="roomBlock" hidden>
-      <div class="label">Room</div>
-      <div class="big"><span id="rtemp">--</span><span class="unit" id="runit">°</span></div>
-      <div class="row"><span class="cond" id="rcond">Connecting</span></div>
-      <div class="meta" id="rmeta">&nbsp;</div>
-    </div>
-    <div class="block room" id="roomAirBlock" hidden>
-      <div class="label">Room air · AQI</div>
-      <div class="big" id="raqi">--</div>
-      <div class="row"><span class="cond" id="raqiText">&nbsp;</span></div>
-      <div class="scale" id="rscale"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-    </div>
+    <table class="cmp">
+      <tr><th class="cR">Room</th><th class="cO">Outside</th></tr>
+      <tr><td class="cR"><span class="big tc" id="rTc"><span id="rT">--</span><span class="unit">°</span></span></td>
+          <td class="cO"><span class="big tc" id="oTc"><span id="oT">--</span><span class="unit">°</span></span></td></tr>
+      <tr><td class="cR"><span class="big hc"><span id="rH">--</span><span class="unit">%</span></span></td>
+          <td class="cO"><span class="big hc"><span id="oH">--</span><span class="unit">%</span></span></td></tr>
+      <tr><td class="cR"><span class="big tc" id="rQ">--</span><span class="sub"><em>PM2.5 · </em><span class="tc" id="rQs">&nbsp;</span></span></td>
+          <td class="cO"><span class="big tc" id="oQ">--</span><span class="sub"><em>PM2.5 · </em><span class="tc" id="oQs">&nbsp;</span></span></td></tr>
+    </table>
   </div></div>
 </div>
 
@@ -237,17 +229,20 @@
 (() => {
   const $ = id => document.getElementById(id);
   const STORE = "deskclock.v1";
-  const defaults = { h24: false, secs: true, fahr: false, night: true, theme: "mono", weight: "bold", outdoor: false, loc: null, pur: null };
+  const defaults = { h24: false, secs: true, fahr: false, night: true, theme: "mono", weight: "bold", outdoor: true, loc: null, pur: null };
   // Running inside the Android app: it keeps the screen on itself, so no wake lock, video or full-screen tap.
   const NATIVE = /DeskClockApp/.test(navigator.userAgent);
   function applyTheme() {
     document.body.className = document.body.className.replace(/\bt-\w+/g, "").trim(); document.body.classList.add("t-" + (cfg.theme || "mono"));
     document.body.classList.toggle("no-out", !cfg.outdoor);
+    document.body.classList.toggle("no-room", !(NATIVE && cfg.pur && cfg.pur.ip));
     const WB = { light: 0, medium: 150, bold: 300 };
     document.documentElement.style.setProperty("--wb", cfg.weight in WB ? WB[cfg.weight] : 300);
   }
   let cfg = Object.assign({}, defaults);
   try { Object.assign(cfg, JSON.parse(localStorage.getItem(STORE) || "{}")); } catch (e) {}
+  // Layout B2 (Room | Outside grid) shows outside by default; earlier builds saved outdoor: false.
+  if (cfg.layout !== "b2") { cfg.layout = "b2"; cfg.outdoor = true; }
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(cfg)); } catch (e) {} };
 
   /* ---------- Clock ---------- */
@@ -296,17 +291,6 @@
     (ev === "freeze" || ev === "resume" ? document : window).addEventListener(ev, () => { if (ev !== "focus") logStall(ev); tick(); if (ev !== "freeze") recover(); }));
 
   /* ---------- Weather ---------- */
-  const WMO = {
-    0:"Clear",1:"Mostly clear",2:"Partly cloudy",3:"Overcast",45:"Fog",48:"Freezing fog",
-    51:"Light drizzle",53:"Drizzle",55:"Heavy drizzle",56:"Freezing drizzle",57:"Freezing drizzle",
-    61:"Light rain",63:"Rain",65:"Heavy rain",66:"Freezing rain",67:"Freezing rain",
-    71:"Light snow",73:"Snow",75:"Heavy snow",77:"Snow grains",
-    80:"Light showers",81:"Showers",82:"Heavy showers",85:"Snow showers",86:"Snow showers",
-    95:"Thunderstorm",96:"Thunderstorm, hail",99:"Thunderstorm, hail"
-  };
-  const AQI_BANDS = [
-    [50,"Good"],[100,"Moderate"],[150,"Unhealthy for some"],[200,"Unhealthy"],[300,"Very unhealthy"],[Infinity,"Hazardous"]
-  ];
   const r = n => Math.round(n);
   const timeStr = iso => { const t = new Date(iso); let h = t.getHours(); const m = pad(t.getMinutes()); if (cfg.h24) return pad(h)+":"+m; return (h%12||12)+":"+m+(h<12?" am":" pm"); };
 
@@ -316,39 +300,44 @@
     return res.json();
   }
 
+  const tempColour = c => c < 5 ? "#8ec9ff" : c < 15 ? "#5ab8ff" : c < 25 ? "#7be0a8" : c < 32 ? "#ffc247" : c < 38 ? "#ff8a3d" : "#ff4d4d";
+  // Temperature (°C in), shown in the chosen unit, tinted in the Colour theme.
+  function showTemp(side, c) {
+    $(side + "T").textContent = typeof c === "number" ? r(cfg.fahr ? c * 1.8 + 32 : c) : "--";
+    if (typeof c === "number") $(side + "Tc").style.setProperty("--c", tempColour(c));
+  }
+  function showHum(side, h) { $(side + "H").textContent = typeof h === "number" ? r(h) : "--"; }
+  // PM2.5 (µg/m³) on one scale for both columns, so the words match the numbers.
+  function showPM(side, q) {
+    if (typeof q !== "number") { $(side + "Q").textContent = "--"; $(side + "Qs").textContent = "—"; return; }
+    const b = MI_BANDS.find(([max]) => q <= max);
+    $(side + "Q").textContent = r(q); $(side + "Qs").textContent = b[1];
+    $(side + "Q").style.setProperty("--c", b[2]); $(side + "Qs").style.setProperty("--c", b[2]);
+  }
+  const seen = { room: null, out: null, roomErr: "", outErr: "" };
+  function stamp() {
+    const parts = [];
+    if (NATIVE && cfg.pur && cfg.pur.ip) parts.push(seen.roomErr || ("Room " + (seen.room ? timeStr(seen.room) : "…")));
+    if (cfg.outdoor) parts.push(!cfg.loc ? "Pick a city in Settings" : seen.outErr || ((cfg.loc.name) + " " + (seen.out ? timeStr(seen.out) : "…")));
+    $("status").textContent = parts.join("  ·  ");
+  }
+
   async function loadWeather() {
     if (!cfg.loc || !cfg.outdoor) return;
     const { lat, lon } = cfg.loc;
-    const u = cfg.fahr ? "&temperature_unit=fahrenheit" : "";
     try {
-      const w = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1${u}`);
-      const c = w.current;
-      $("temp").textContent = r(c.temperature_2m);
-      const tc = cfg.fahr ? (c.temperature_2m - 32) / 1.8 : c.temperature_2m;
-      document.body.style.setProperty("--c-temp", tc < 5 ? "#8ec9ff" : tc < 15 ? "#5ab8ff" : tc < 25 ? "#7be0a8" : tc < 32 ? "#ffc247" : tc < 38 ? "#ff8a3d" : "#ff4d4d");
-      $("tunit").textContent = cfg.fahr ? "°F" : "°C";
-      $("cond").textContent = WMO[c.weather_code] || "—";
-      pairs($("wmeta"), [["High", r(w.daily.temperature_2m_max[0]) + "°"], ["Low", r(w.daily.temperature_2m_min[0]) + "°"]]);
-      pairs($("wmeta2"), [["Feels", r(c.apparent_temperature) + "°"], ["RH", c.relative_humidity_2m + "%"]]);
-      stamp(); fit();
-    } catch (e) { $("status").textContent = "Weather unavailable. Retrying soon."; }
+      const w = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m&timezone=auto`);
+      showTemp("o", w.current.temperature_2m); showHum("o", w.current.relative_humidity_2m);
+      seen.out = new Date().toISOString(); seen.outErr = ""; stamp(); fit();
+    } catch (e) { seen.outErr = "Outside weather unavailable"; stamp(); }
   }
-
   async function loadAir() {
     if (!cfg.loc || !cfg.outdoor) return;
     const { lat, lon } = cfg.loc;
     try {
-      const a = await getJSON(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=us_aqi,pm2_5,pm10&timezone=auto`);
-      const c = a.current, v = r(c.us_aqi);
-      $("aqi").textContent = isFinite(v) ? v : "--";
-      const band = AQI_BANDS.findIndex(([max]) => v <= max);
-      $("aqiText").textContent = band >= 0 ? AQI_BANDS[band][1] : "—";
-      // EPA colours; yellow/maroon lifted slightly so they read on black.
-      document.body.style.setProperty("--c-aqi", ["#00e400","#ffff00","#ff7e00","#ff3b3b","#b45cc0","#c0284a"][band] || "#fff");
-      Array.prototype.forEach.call($("scale").children, (el, i) => el.classList.toggle("on", i <= band));
-      pairs($("ameta"), [["PM2.5", r(c.pm2_5)], ["PM10", r(c.pm10)]]);
-      stamp(); fit();
-    } catch (e) { $("status").textContent = "Air quality unavailable. Retrying soon."; }
+      const a = await getJSON(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=pm2_5&timezone=auto`);
+      showPM("o", a.current.pm2_5); fit();
+    } catch (e) { seen.outErr = "Outside air unavailable"; stamp(); }
   }
 
   /* ---------- Room: Mi air purifier on the local Wi-Fi (Android app only) ---------- */
@@ -409,44 +398,21 @@
   let purBusy = false;
   async function loadRoom() {
     const on = NATIVE && cfg.pur && cfg.pur.ip && cfg.pur.token;
-    $("roomBlock").hidden = !on; $("roomAirBlock").hidden = !on;
+    document.body.classList.toggle("no-room", !on);
     if (!on || purBusy) return;
     purBusy = true;
     try {
       const v = await readPurifier();
-      const t = typeof v.t === "number" ? (cfg.fahr ? v.t * 1.8 + 32 : v.t) : null;
-      $("rtemp").textContent = t === null ? "--" : r(t);
-      $("runit").textContent = cfg.fahr ? "°F" : "°C";
-      if (typeof v.t === "number") document.body.style.setProperty("--c-rtemp", v.t < 18 ? "#5ab8ff" : v.t < 26 ? "#7be0a8" : v.t < 30 ? "#ffc247" : "#ff8a3d");
-      const rc = $("rcond"); rc.innerHTML = "";
-      if (typeof v.h === "number") { rc.appendChild(document.createTextNode("Humidity ")); const b = document.createElement("b"); b.textContent = v.h + "%"; rc.appendChild(b); }
-      else rc.textContent = "—";
-      $("rmeta").innerHTML = "&nbsp;";
-      if (typeof v.q === "number") {
-        const bi = MI_BANDS.findIndex(([max]) => v.q <= max);
-        $("raqi").textContent = v.q; $("raqiText").textContent = MI_BANDS[bi][1];
-        document.body.style.setProperty("--c-raqi", MI_BANDS[bi][2]);
-        Array.prototype.forEach.call($("rscale").children, (el, i) => el.classList.toggle("on", i <= bi));
-      } else { $("raqi").textContent = "--"; $("raqiText").textContent = "No AQI sensor"; }
-      if (!cfg.outdoor) $("status").textContent = "Purifier  ·  updated " + timeStr(new Date().toISOString());
+      showTemp("r", v.t); showHum("r", v.h); showPM("r", v.q);
+      seen.room = new Date().toISOString(); seen.roomErr = ""; stamp();
       if (!$("settings").hidden) $("purHint").textContent = "Connected to " + cfg.pur.model + ".";
       fit();
     } catch (e) {
-      $("rcond").textContent = "Purifier offline";
-      $("rmeta").textContent = e.message || "";
+      seen.roomErr = "Purifier offline"; stamp();
       if (!$("settings").hidden) $("purHint").textContent = "Could not read the purifier: " + (e.message || e);
-      fit();
     } finally { purBusy = false; }
   }
 
-  function pairs(el, list) {
-    el.innerHTML = "";
-    list.forEach((kv, i) => {
-      if (i) el.appendChild(document.createTextNode("  ·  "));
-      el.appendChild(document.createTextNode(kv[0] + " "));
-      const b = document.createElement("b"); b.textContent = kv[1]; el.appendChild(b);
-    });
-  }
 
   /* ---------- Fill the screen ---------- */
   // Measures the content at a known size, then scales it so the clock fills its side
@@ -488,9 +454,6 @@
   window.addEventListener("orientationchange", () => setTimeout(fit, 300));
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
 
-  function stamp() {
-    $("status").textContent = (cfg.loc ? cfg.loc.name : "") + "  ·  updated " + timeStr(new Date().toISOString());
-  }
   function refreshAll() { loadWeather(); loadAir(); loadRoom(); }
   setInterval(loadRoom, 60 * 1000); // indoor readings change quickly
   setInterval(loadWeather, 10 * 60 * 1000);
@@ -561,7 +524,7 @@
     const k = seg.dataset.key, before = cfg[k];
     const v = b.dataset.v; cfg[k] = v === "true" ? true : v === "false" ? false : v; save(); syncSeg(); applyTheme(); lastMin = -1; tick(); fit();
     if (k === "fahr" && before !== cfg[k]) { loadWeather(); loadRoom(); }
-    if (k === "outdoor" && before !== cfg[k]) refreshAll();
+    if (k === "outdoor" && before !== cfg[k]) { refreshAll(); stamp(); }
   }));
 
   function openSettings() {
@@ -583,7 +546,7 @@
   });
   function closeSettings() {
     $("settings").hidden = true;
-    if (cfg.outdoor && !cfg.loc) $("status").textContent = "Open Settings and pick your city for weather.";
+    stamp();
     loadRoom(); fit();
   }
   $("openSettings").addEventListener("click", e => { e.stopPropagation(); openSettings(); });
